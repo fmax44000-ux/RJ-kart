@@ -1,0 +1,81 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Store</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#20143a;--pri:#2d2a6e;--acc:#ff7a00;--bg:#f7f5fb;--ln:#e6e2f0;--ok:#12805c}
+*{box-sizing:border-box;margin:0}body{font:15px/1.5 'Plus Jakarta Sans',system-ui,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:84px}
+a{color:inherit;text-decoration:none}button,input,select,textarea{font:inherit}:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+header{position:sticky;top:0;z-index:5;background:var(--pri);color:#fff;padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#brand{font-weight:800;font-size:20px}header input{flex:1 1 100%;order:3;padding:10px 14px;border:0;border-radius:10px}
+@media(min-width:700px){header input{order:0;flex:1}}
+.nav{margin-left:auto;display:flex;gap:14px;align-items:center}.nav b{background:var(--acc);border-radius:99px;padding:0 8px;margin-left:4px}
+main,#chips{max-width:1100px;margin:auto;padding:14px}#chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:0}
+#chips button{white-space:nowrap;border:1px solid var(--ln);background:#fff;border-radius:99px;padding:6px 14px;cursor:pointer}#chips .on{background:var(--ink);color:#fff}
+.hero{border-radius:16px;padding:28px 22px;margin-bottom:6px;background:linear-gradient(120deg,var(--pri),#5b3fd0);color:#fff}
+.hero h1{font-size:clamp(24px,5vw,40px);line-height:1.15;max-width:18ch}.hero p{margin:8px 0 14px;opacity:.9}
+.btn{display:inline-block;border:1px solid var(--ln);border-radius:10px;padding:12px 18px;font-weight:600;cursor:pointer;background:#fff;color:var(--ink);text-align:center}.btn.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}@media(min-width:700px){.grid{grid-template-columns:repeat(4,1fr);gap:14px}}
+.card{background:#fff;border-radius:12px;overflow:hidden;border:1px solid var(--ln);padding-bottom:10px}
+.ph{position:relative;aspect-ratio:1;background:#eee}.ph img{width:100%;height:100%;object-fit:cover}
+.off{position:absolute;left:8px;top:8px;background:var(--ok);color:#fff;font-size:12px;padding:2px 8px;border-radius:6px}
+.card h3,.card p{padding:0 10px}.card h3{font-size:14px;font-weight:600;margin-top:8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+s{color:#888;font-size:13px}h2{margin:22px 0 10px;font-size:20px}
+.box{background:#fff;border:1px solid var(--ln);border-radius:12px;padding:16px;margin:12px 0}
+form label{display:block;font-weight:600;margin-top:10px}form input,form select,form textarea{width:100%;padding:11px;border:1px solid var(--ln);border-radius:8px;margin-top:4px}
+.pd{display:grid;gap:18px}@media(min-width:800px){.pd{grid-template-columns:1fr 1fr}}
+#big{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px}.th{display:flex;gap:8px;margin-top:8px}.th img{width:64px;height:64px;object-fit:cover;border-radius:8px;cursor:pointer}
+.price{font-size:26px;font-weight:800}.desc{white-space:pre-line;margin:12px 0}.btns{display:flex;gap:10px}.btns .btn{flex:1}
+.wa{position:fixed;right:14px;bottom:14px;background:#25d366;color:#fff;padding:12px 18px;border-radius:99px;font-weight:700;box-shadow:0 4px 14px #0003;z-index:6}
+.toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:8px;z-index:9}
+.row{display:flex;gap:10px;align-items:center;justify-content:space-between}.empty{text-align:center;padding:40px 10px;color:#666}
+.step{padding:6px 0;color:#999}.step.on{color:var(--ok);font-weight:700}
+</style></head><body>
+<header><a href="#/" id="brand"></a><input id="q" type="search" placeholder="Search products" oninput="F.q=this.value;go()" aria-label="Search products">
+<nav class="nav"><a href="#/track">Track order</a><a href="#/cart">Cart<b id="cn">0</b></a></nav></header>
+<div id="chips"></div><main id="app"></main><a class="wa" id="wa" target="_blank" rel="noopener">WhatsApp support</a>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+const CFG={url:'YOUR_SUPABASE_URL',key:'YOUR_SUPABASE_ANON_KEY',name:'Your Store Name',wa:'919999999999'}; // wa = country code + number, no + or spaces
+const STATES=['Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chhattisgarh','Goa','Gujarat','Haryana','Himachal Pradesh','Jharkhand','Karnataka','Kerala','Madhya Pradesh','Maharashtra','Manipur','Meghalaya','Mizoram','Nagaland','Odisha','Punjab','Rajasthan','Sikkim','Tamil Nadu','Telangana','Tripura','Uttar Pradesh','Uttarakhand','West Bengal','Andaman and Nicobar Islands','Chandigarh','Dadra and Nagar Haveli and Daman and Diu','Delhi','Jammu and Kashmir','Ladakh','Lakshadweep','Puducherry'];
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),inr=n=>'₹'+Number(n).toLocaleString('en-IN');
+const PH='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 4"><rect width="4" height="4" fill="#e9e5f2"/></svg>');
+let db,P=[],C=[],F={q:'',cat:'',sort:'new',max:''},cart=[];try{cart=JSON.parse(localStorage.cart||'[]')}catch{}
+const save=()=>{try{localStorage.cart=JSON.stringify(cart)}catch{}$('#cn').textContent=cart.reduce((a,i)=>a+i.qty,0)};
+const toast=t=>{const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),2500)};
+const im=p=>p.images?.[0]||PH,tot=()=>cart.reduce((a,i)=>a+(P.find(p=>p.id==i.id)?.selling_price||0)*i.qty,0);
+const go=()=>{if(location.hash&&location.hash!=='#/')location.hash='#/';else route()};
+function chips(){$('#chips').innerHTML=C.length?[{id:'',name:'All'},...C].map(c=>`<button class="${F.cat==c.id?'on':''}" onclick="F.cat='${c.id}';chips();go()">${esc(c.name)}</button>`).join(''):''}
+function card(p){const o=p.original_price>p.selling_price?Math.round(100-p.selling_price/p.original_price*100):0;
+return `<a class="card" href="#/p/${p.id}"><div class="ph"><img loading="lazy" src="${esc(im(p))}" alt="${esc(p.name)}">${o?`<b class="off">${o}% off</b>`:''}</div><h3>${esc(p.name)}</h3><p><strong>${inr(p.selling_price)}</strong>${o?` <s>${inr(p.original_price)}</s>`:''}</p></a>`}
+function list(){const q=F.q.toLowerCase(),L=P.filter(p=>(!F.cat||p.category_id==F.cat)&&(!q||(p.name+' '+p.description).toLowerCase().includes(q))&&(!F.max||p.selling_price<=+F.max));
+return F.sort==='low'?L.sort((a,b)=>a.selling_price-b.selling_price):F.sort==='high'?L.sort((a,b)=>b.selling_price-a.selling_price):L}
+function home(){if(!P.length)return '<p class="empty">Products will appear here soon.</p>';
+if(F.q||F.cat||F.max){const L=list();return `<div class="row"><h2>${L.length} products</h2><span><select onchange="F.sort=this.value;route()">${[['new','Newest'],['low','Price: low to high'],['high','Price: high to low']].map(([v,t])=>`<option value="${v}" ${F.sort==v?'selected':''}>${t}</option>`).join('')}</select> <input type="number" min="0" placeholder="Max ₹" value="${esc(F.max)}" style="width:90px;padding:6px" onchange="F.max=this.value;route()"></span></div>${L.length?`<div class="grid">${L.map(card).join('')}</div>`:'<p class="empty">No products match. Try another search or category.</p>'}`}
+const sec=(t,a)=>a.length?`<h2>${t}</h2><div class="grid">${a.slice(0,8).map(card).join('')}</div>`:'';
+return `<div class="hero"><h1>Everyday finds, delivered to your door</h1><p>Cash on Delivery across India. Track every order with your order ID.</p><a class="btn" href="#/track">Track my order</a></div>`+sec('Featured',P.filter(p=>p.featured))+sec('Best sellers',P.filter(p=>p.sold_count>0).sort((a,b)=>b.sold_count-a.sold_count))+sec('Latest products',P)}
+function prod(id){const p=P.find(x=>x.id==id);if(!p)return '<p class="empty">This product is not available.</p>';const o=p.original_price>p.selling_price?Math.round(100-p.selling_price/p.original_price*100):0,ims=p.images?.length?p.images:[PH];
+return `<div class="pd"><div><img id="big" src="${esc(ims[0])}" alt="${esc(p.name)}"><div class="th">${ims.length>1?ims.map(u=>`<img src="${esc(u)}" alt="" onclick="$('#big').src=this.src">`).join(''):''}</div></div><div><h1 style="font-size:22px">${esc(p.name)}</h1><p class="price">${inr(p.selling_price)} ${o?`<s>${inr(p.original_price)}</s> <b style="color:var(--ok);font-size:15px">${o}% off</b>`:''}</p><p class="desc">${esc(p.description)}</p><p style="margin-bottom:12px">Pay Cash on Delivery</p><div class="btns"><button class="btn" onclick="add('${p.id}')">Add to Cart</button><button class="btn pri" onclick="add('${p.id}',1)">Buy Now</button></div></div></div>`}
+function add(id,now){const i=cart.find(x=>x.id==id);i?i.qty=Math.min(20,i.qty+1):cart.push({id,qty:1});save();now?location.hash='#/checkout':toast('Added to cart')}
+function qty(id,d){const i=cart.find(x=>x.id==id);i.qty=Math.min(20,i.qty+d);if(i.qty<1)cart=cart.filter(x=>x!==i);save();route()}
+function cartV(){if(!cart.length)return '<p class="empty">Your cart is empty.<br><br><a class="btn pri" href="#/">Start shopping</a></p>';
+return `<h2>Your cart</h2>${cart.map(i=>({i,p:P.find(p=>p.id==i.id)})).filter(x=>x.p).map(({i,p})=>`<div class="box row"><img src="${esc(im(p))}" alt="" width="64" height="64" style="object-fit:cover;border-radius:8px"><div style="flex:1"><b>${esc(p.name)}</b><br>${inr(p.selling_price)}</div><div><button class="btn" style="padding:6px 12px" onclick="qty('${i.id}',-1)" aria-label="Decrease">−</button> ${i.qty} <button class="btn" style="padding:6px 12px" onclick="qty('${i.id}',1)" aria-label="Increase">+</button></div></div>`).join('')}<div class="box row"><b>Total (pay on delivery)</b><b>${inr(tot())}</b></div><a class="btn pri" style="display:block" href="#/checkout">Continue to checkout</a>`}
+function checkout(){if(!cart.length)return cartV();
+return `<h2>Delivery details</h2><form class="box" onsubmit="place(event)"><label>Full name<input name="name" required minlength="2" autocomplete="name"></label><label>Mobile number<input name="mobile" required inputmode="numeric" maxlength="10" pattern="[6-9][0-9]{9}" title="10-digit Indian mobile number" autocomplete="tel"></label><label>Complete address<textarea name="address" required minlength="10" rows="3" autocomplete="street-address" placeholder="House no, street, area, landmark"></textarea></label><label>City<input name="city" required autocomplete="address-level2"></label><label>State<select name="state" required><option value="">Select state</option>${STATES.map(s=>`<option>${s}</option>`).join('')}</select></label><label>PIN code<input name="pin" required inputmode="numeric" maxlength="6" pattern="[1-9][0-9]{5}" title="6-digit PIN code" autocomplete="postal-code"></label><div class="box">Payment: <b>Cash on Delivery</b><br>Order total: <b>${inr(tot())}</b></div><button class="btn pri" style="width:100%">Place order</button></form>`}
+async function place(e){e.preventDefault();const b=e.target.querySelector('button'),v=Object.fromEntries(new FormData(e.target));
+if(!/^[6-9]\d{9}$/.test(v.mobile))return toast('Enter a valid 10-digit mobile number');if(!/^[1-9]\d{5}$/.test(v.pin))return toast('Enter a valid 6-digit PIN code');
+b.disabled=true;b.textContent='Placing order…';const k=sessionStorage.ik||(sessionStorage.ik=crypto.randomUUID());
+const{data,error}=await db.rpc('place_order',{p_key:k,p_name:v.name,p_mobile:v.mobile,p_address:v.address,p_city:v.city,p_state:v.state,p_pin:v.pin,p_items:cart.map(i=>({id:i.id,qty:i.qty}))});
+if(error){b.disabled=false;b.textContent='Place order';return toast(error.message)}
+cart=[];save();sessionStorage.removeItem('ik');location.hash='#/done/'+data}
+const done=c=>`<div class="box" style="text-align:center"><h2>Order placed</h2><p>Your order ID</p><p class="price">${esc(c)}</p><p style="margin:10px 0">Pay in cash when it arrives. Save this ID and your mobile number to track the order.</p><a class="btn pri" href="#/track">Track order</a></div>`;
+const trackV=()=>`<h2>Track your order</h2><form class="box" onsubmit="track(event)"><label>Order ID<input name="code" required></label><label>Mobile number used at checkout<input name="mobile" required inputmode="numeric" maxlength="10"></label><button class="btn pri" style="margin-top:12px">Track</button></form><div id="tr"></div>`;
+async function track(e){e.preventDefault();const v=Object.fromEntries(new FormData(e.target)),{data}=await db.rpc('track_order',{p_code:v.code,p_mobile:v.mobile}),S=['New Order','Confirmed','Shipped','Delivered'];
+$('#tr').innerHTML=!data?'<p class="empty">No order found. Check the order ID and mobile number.</p>':`<div class="box"><p>Placed ${new Date(data.created_at).toLocaleString('en-IN')}</p>${S.includes(data.status)?S.map((s,i)=>`<div class="step ${i<=S.indexOf(data.status)?'on':''}">${i<=S.indexOf(data.status)?'✓':'○'} ${s}</div>`).join(''):`<p><b>${esc(data.status)}</b></p>`}<ul style="margin:10px 0 0 18px">${data.items.map(i=>`<li>${esc(i.name)} × ${i.qty}</li>`).join('')}</ul><p><b>Total ${inr(data.total)}</b> (Cash on Delivery)</p></div>`}
+function route(){const[,r,a]=location.hash.split('/');$('#app').innerHTML=r==='p'?prod(a):r==='cart'?cartV():r==='checkout'?checkout():r==='track'?trackV():r==='done'?done(decodeURIComponent(a||'')):home();scrollTo(0,0)}
+addEventListener('hashchange',route);
+(async()=>{$('#brand').textContent=document.title=CFG.name;$('#wa').href='https://wa.me/'+CFG.wa+'?text='+encodeURIComponent('Hi, I need help with my order');save();
+if(CFG.url.startsWith('YOUR_')){$('#app').innerHTML='<p class="empty">Add your Supabase URL and key at the top of this file.</p>';return}
+db=supabase.createClient(CFG.url,CFG.key);
+const[a,b]=await Promise.all([db.from('products').select('*').eq('published',true).order('created_at',{ascending:false}),db.from('categories').select('*').order('name')]);
+if(a.error){$('#app').innerHTML='<p class="empty">Could not load products. Please refresh the page.</p>';return}
+P=a.data;C=b.data||[];cart=cart.filter(i=>P.some(p=>p.id==i.id));save();chips();route()})();
+</script></body></html>

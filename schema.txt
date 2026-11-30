@@ -1,0 +1,81 @@
+-- Run this whole file once in Supabase > SQL Editor.
+-- BEFORE running: nothing to change. AFTER running: see the last block to make yourself admin.
+
+create table admins(user_id uuid primary key references auth.users on delete cascade);
+create function is_admin() returns boolean language sql security definer stable set search_path=public
+as $$ select exists(select 1 from admins where user_id=auth.uid()) $$;
+
+create table categories(id uuid primary key default gen_random_uuid(), name text unique not null, created_at timestamptz default now());
+create table products(
+  id uuid primary key default gen_random_uuid(), name text not null, description text default '',
+  category_id uuid references categories on delete set null,
+  original_price numeric(10,2) not null check(original_price>=0),
+  selling_price numeric(10,2) not null check(selling_price>=0),
+  images text[] default '{}', published boolean default false, featured boolean default false,
+  sold_count int default 0, created_at timestamptz default now());
+-- purchase price lives in its own admin-only table so customers can never read it
+create table product_costs(product_id uuid primary key references products on delete cascade, purchase_price numeric(10,2) not null default 0);
+create table orders(
+  id uuid primary key default gen_random_uuid(), order_code text unique not null, idem_key text unique,
+  name text not null, mobile text not null, address text not null, city text not null, state text not null, pin text not null,
+  items jsonb not null, total numeric(10,2) not null, profit numeric(10,2) not null default 0,
+  status text not null default 'New Order' check(status in ('New Order','Confirmed','Shipped','Delivered','Cancelled','Returned')),
+  created_at timestamptz default now());
+
+alter table admins enable row level security;
+alter table categories enable row level security;
+alter table products enable row level security;
+alter table product_costs enable row level security;
+alter table orders enable row level security;
+
+create policy a_self on admins for select using(user_id=auth.uid());
+create policy c_read on categories for select using(true);
+create policy c_admin on categories for all using(is_admin()) with check(is_admin());
+create policy p_read on products for select using(published or is_admin());
+create policy p_admin on products for all using(is_admin()) with check(is_admin());
+create policy pc_admin on product_costs for all using(is_admin()) with check(is_admin());
+create policy o_read on orders for select using(is_admin());
+create policy o_update on orders for update using(is_admin()) with check(is_admin());
+-- no insert policy on orders: customers can only order through place_order() below
+
+create function place_order(p_key text,p_name text,p_mobile text,p_address text,p_city text,p_state text,p_pin text,p_items jsonb)
+returns text language plpgsql security definer set search_path=public as $$
+declare it jsonb; pr record; q int; tot numeric:=0; prof numeric:=0; lines jsonb:='[]'; code text; ex text;
+begin
+  select order_code into ex from orders where idem_key=p_key; if ex is not null then return ex; end if;
+  if p_mobile !~ '^[6-9][0-9]{9}$' then raise exception 'Enter a valid 10-digit mobile number'; end if;
+  if p_pin !~ '^[1-9][0-9]{5}$' then raise exception 'Enter a valid 6-digit PIN code'; end if;
+  if length(trim(p_name))<2 or length(trim(p_address))<10 or length(trim(p_city))<2 or length(trim(p_state))<2 then
+    raise exception 'Please fill in all delivery details'; end if;
+  if jsonb_typeof(p_items)<>'array' or jsonb_array_length(p_items) not between 1 and 20 then raise exception 'Your cart is empty'; end if;
+  for it in select jsonb_array_elements(p_items) loop
+    q := least(greatest((it->>'qty')::int,1),20);
+    select p.id,p.name,p.selling_price,coalesce(c.purchase_price,0) as cost into pr
+      from products p left join product_costs c on c.product_id=p.id where p.id=(it->>'id')::uuid and p.published;
+    if not found then raise exception 'A product in your cart is no longer available'; end if;
+    tot:=tot+pr.selling_price*q; prof:=prof+(pr.selling_price-pr.cost)*q;
+    lines:=lines||jsonb_build_object('id',pr.id,'name',pr.name,'qty',q,'price',pr.selling_price);
+  end loop;
+  -- same mobile + same items within 10 minutes = duplicate, return the existing order
+  select order_code into ex from orders where mobile=p_mobile and items=lines and created_at>now()-interval '10 minutes' limit 1;
+  if ex is not null then return ex; end if;
+  code:='ORD'||to_char(now(),'YYMMDD')||upper(substr(md5(gen_random_uuid()::text),1,5));
+  insert into orders(order_code,idem_key,name,mobile,address,city,state,pin,items,total,profit)
+    values(code,p_key,trim(p_name),p_mobile,trim(p_address),trim(p_city),trim(p_state),p_pin,lines,tot,prof);
+  update products p set sold_count=sold_count+(l->>'qty')::int from jsonb_array_elements(lines) l where p.id=(l->>'id')::uuid;
+  return code;
+end $$;
+
+-- customers can look up one order only if they know BOTH the order ID and the mobile number
+create function track_order(p_code text,p_mobile text) returns jsonb language sql security definer set search_path=public as $$
+  select jsonb_build_object('status',status,'items',items,'total',total,'created_at',created_at)
+  from orders where order_code=upper(trim(p_code)) and mobile=trim(p_mobile) $$;
+
+insert into storage.buckets(id,name,public) values('product-images','product-images',true) on conflict do nothing;
+create policy img_read on storage.objects for select using(bucket_id='product-images');
+create policy img_admin on storage.objects for all using(bucket_id='product-images' and is_admin()) with check(bucket_id='product-images' and is_admin());
+
+alter publication supabase_realtime add table orders;
+
+-- LAST STEP: create your login in Authentication > Users (Add user, with email + password), then run this with YOUR email:
+-- insert into admins(user_id) select id from auth.users where email='you@example.com';
